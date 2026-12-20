@@ -1,2 +1,0 @@
-streamlit<2,>=1.64
-plotly<7,>=6

@@ -14,6 +14,7 @@ class BoundaryCondition(str, Enum):
     """Supported plate-edge boundary conditions."""
 
     CCCC = "CCCC"
+    SSSS = "SSSS"
 
 
 class StiffenerOrientation(str, Enum):
@@ -28,6 +29,7 @@ class CalculationModel(str, Enum):
 
     SPREADSHEET_PARITY_V1 = "spreadsheet_parity_v1"
     TOTAL_FORCE_V2 = "total_force_v2"
+    SSSS_ELASTIC_V1 = "ssss_elastic_v1"
 
 
 class CheckStatus(str, Enum):
@@ -59,6 +61,14 @@ class CcccAnalysisInput:
     deflection_limit_denominator: float = 240.0
     boundary_condition: BoundaryCondition = BoundaryCondition.CCCC
     calculation_model: CalculationModel = CalculationModel.TOTAL_FORCE_V2
+
+
+@dataclass(frozen=True, slots=True)
+class SsssAnalysisInput(CcccAnalysisInput):
+    """Imperial-unit inputs for the simply supported total-force model."""
+
+    boundary_condition: BoundaryCondition = BoundaryCondition.SSSS
+    calculation_model: CalculationModel = CalculationModel.SSSS_ELASTIC_V1
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,3 +169,10 @@ class CcccAnalysisResult:
     checks: AnalysisChecks
     assumptions: tuple[str, ...]
     warnings: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class SsssAnalysisResult(CcccAnalysisResult):
+    """Auditable output from the simply supported total-force model."""
+
+    inputs: SsssAnalysisInput

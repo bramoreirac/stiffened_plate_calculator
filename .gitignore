@@ -1,0 +1,22 @@
+# Local Python environments
+/.venv/
+/venv/
+
+# Python bytecode and test output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Python packaging output
+*.egg-info/
+/build/
+/dist/
+
+# Local credentials
+/.streamlit/secrets.toml
+/.env
+/.env.*
+!/.env.example

@@ -85,6 +85,20 @@ class StreamlitAppTests(unittest.TestCase):
                 app.run(timeout=15)
                 self.assertEqual(list(app.exception), [])
 
+    def test_ssss_scenario_switches_calculation_and_details(self):
+        app = self.run_app()
+        original_plate_stress = app.metric[2].value
+        self.widget_by_label(app.selectbox, "Boundary condition").set_value("SSSS")
+        app.run(timeout=15)
+        self.assertEqual(list(app.exception), [])
+        self.assertNotEqual(app.metric[2].value, original_plate_stress)
+        self.assertTrue(any("ssss_elastic_v1" in caption.value for caption in app.caption))
+        self.assertTrue(any("SSSS coefficients" in expander.label for expander in app.expander))
+        self.widget_by_label(app.selectbox, "Stiffener direction").set_value("short_span")
+        app.run(timeout=15)
+        self.assertEqual(list(app.exception), [])
+        self.assertGreaterEqual(len(app.get("plotly_chart")), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

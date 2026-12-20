@@ -1,7 +1,7 @@
 """Calculation components for the stiffened plate calculator."""
 
-from .calculations import InputValidationError, analyze_cccc, validate_cccc_input
-from .coefficients import CCCC_COEFFICIENT_TABLE, cccc_coefficients
+from .calculations import InputValidationError, analyze_cccc, analyze_ssss, validate_cccc_input
+from .coefficients import CCCC_COEFFICIENT_TABLE, cccc_coefficients, ssss_coefficients
 from .models import (
     AnalysisChecks,
     BoundaryCondition,
@@ -10,6 +10,8 @@ from .models import (
     CheckStatus,
     CcccAnalysisInput,
     CcccAnalysisResult,
+    SsssAnalysisInput,
+    SsssAnalysisResult,
     StiffenerOrientation,
 )
 from .sections import (
@@ -50,11 +52,15 @@ __all__ = [
     "RhsAttachment",
     "SectionGeometry",
     "SectionProperties",
+    "SsssAnalysisInput",
+    "SsssAnalysisResult",
     "StiffenerOrientation",
     "TeeAttachment",
     "TeeSection",
     "analyze_cccc",
+    "analyze_ssss",
     "calculate_properties",
     "cccc_coefficients",
+    "ssss_coefficients",
     "validate_cccc_input",
 ]

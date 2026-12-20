@@ -15,10 +15,13 @@ if str(SRC_ROOT) not in sys.path:
 import streamlit as st
 
 from stiffened_plate import (
+    BoundaryCondition,
     CcccAnalysisInput,
     InputValidationError,
+    SsssAnalysisInput,
     StiffenerOrientation,
     analyze_cccc,
+    analyze_ssss,
 )
 from stiffened_plate.presentation import (
     check_rows,
@@ -243,7 +246,14 @@ def _section_inputs(stiffener_count: int):
 
 def _collect_inputs() -> CcccAnalysisInput:
     st.sidebar.header("Analysis inputs")
-    st.sidebar.caption("Boundary condition: CCCC — all four plate edges clamped")
+    boundary_condition = st.sidebar.selectbox(
+        "Boundary condition",
+        (BoundaryCondition.CCCC.value, BoundaryCondition.SSSS.value),
+        format_func={
+            "CCCC": "CCCC — all four edges clamped",
+            "SSSS": "SSSS — all four edges simply supported",
+        }.__getitem__,
+    )
 
     with st.sidebar.expander("Plate geometry", expanded=True):
         long_span = float(
@@ -347,7 +357,11 @@ def _collect_inputs() -> CcccAnalysisInput:
     st.sidebar.caption(
         "Inputs use imperial units. Results update automatically when a value changes."
     )
-    return CcccAnalysisInput(
+    input_type = (
+        SsssAnalysisInput if boundary_condition == BoundaryCondition.SSSS.value
+        else CcccAnalysisInput
+    )
+    return input_type(
         long_span_in=long_span,
         short_span_in=short_span,
         plate_thickness_in=plate_thickness,
@@ -376,7 +390,7 @@ def _render_summary(result) -> None:
     metric_columns[0].metric(
         "Governing deflection",
         f"{format_number(response.maximum_deflection_in)} in",
-        help="Maximum of the panel and stiffener deflections in the parity model.",
+        help="Maximum of the panel and stiffener deflections.",
     )
     metric_columns[1].metric(
         "Allowable deflection",
@@ -478,18 +492,24 @@ def _render_assumptions(result) -> None:
         "connection strength, fatigue, corrosion, plasticity, and design-code "
         "resistance factors are not implemented."
     )
-    st.markdown(
-        "The current calculation reproduces the source spreadsheets under the "
-        "versioned `total_force_v2` model. It requires engineering review "
-        "before use for final structural design."
-    )
+    if result.inputs.boundary_condition is BoundaryCondition.SSSS:
+        st.markdown(
+            "The `ssss_elastic_v1` model uses published plate and beam solutions "
+            "with an idealized spring load split. SSSS workbook comparison is pending."
+        )
+    else:
+        st.markdown(
+            "The current calculation reproduces the source spreadsheets under the "
+            "versioned `total_force_v2` model."
+        )
+    st.markdown("Engineering review is required before use for final structural design.")
 
 
 def main() -> None:
     _apply_interface_style()
     st.title("Stiffened Plate Calculator")
     st.caption(
-        "CCCC rectangular steel plates with one set of equally spaced stiffeners "
+        "Rectangular steel plates with one set of equally spaced stiffeners "
         "under a total uniformly distributed force; pressure is calculated as "
         "force divided by full plate area"
     )
@@ -500,7 +520,11 @@ def main() -> None:
 
     try:
         inputs = _collect_inputs()
-        result = analyze_cccc(inputs)
+        result = (
+            analyze_ssss(inputs)
+            if isinstance(inputs, SsssAnalysisInput)
+            else analyze_cccc(inputs)
+        )
     except (InputValidationError, ValueError) as exc:
         st.error(f"Input error: {exc}")
         st.info("Adjust the highlighted geometry or analysis inputs in the sidebar.")

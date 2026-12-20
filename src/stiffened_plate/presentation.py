@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import fields
 
-from .models import CcccAnalysisResult, CheckResult, CheckStatus
+from .models import BoundaryCondition, CcccAnalysisResult, CheckResult, CheckStatus
 
 
 STATUS_LABELS: dict[CheckStatus, str] = {
@@ -83,6 +83,8 @@ def intermediate_groups(
     panel_coefficients = result.panel_coefficients
     load = result.load_sharing
     response = result.response
+    boundary = result.inputs.boundary_condition
+    simply_supported = boundary is BoundaryCondition.SSSS
 
     groups: dict[str, list[dict[str, str]]] = {
         "Conversions and plate properties": [
@@ -92,7 +94,7 @@ def intermediate_groups(
             _row("Uniform pressure", result.pressure_psi, "psi"),
             _row("Plate rigidity D", result.plate_rigidity_lbf_in, "lbf·in"),
         ],
-        "Panel geometry and CCCC coefficients": [
+        f"Panel geometry and {boundary.value} coefficients": [
             _row("Overall aspect ratio", overall.aspect_ratio),
             _row(
                 "Overall deflection coefficient βw (informational only)",
@@ -129,7 +131,8 @@ def intermediate_groups(
                 "psi",
             ),
             _row(
-                "Tributary stiffener load",
+                "Allocated load per stiffener" if simply_supported
+                else "Tributary stiffener load",
                 load.tributary_stiffener_load_lbf,
                 "lbf",
             ),
@@ -140,7 +143,8 @@ def intermediate_groups(
             _row("Governing deflection", response.maximum_deflection_in, "in"),
             _row("Allowable deflection", response.allowable_deflection_in, "in"),
             _row(
-                "Plate moment",
+                "Governing center plate moment magnitude" if simply_supported
+                else "Plate moment",
                 response.plate_moment_lbf_in_per_in,
                 "lbf·in/in",
             ),

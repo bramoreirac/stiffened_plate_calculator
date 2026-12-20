@@ -2,7 +2,7 @@
 
 An interactive Python application for evaluating rectangular steel plates with one-way stiffeners under a total force distributed uniformly over the plate area.
 
-The first release will reproduce and consolidate the two existing `CCCC` spreadsheets for plates with all four edges clamped. The architecture will allow `SSSS`, `CSCS`, and other analysis scenarios to be added later without duplicating the common calculation logic.
+The calculator supports `CCCC` plates with all four edges clamped and `SSSS` plates with all four edges simply supported. Both scenarios support stiffeners along either span.
 
 Deployment: https://stiffenedplatecalculator-5rjrsaeuqzvjrqsn99tgmj.streamlit.app
 
@@ -62,7 +62,15 @@ python -m pip install -e .
 python -m streamlit run app.py
 ```
 
-The browser interface updates automatically as inputs change. It includes all five initial stiffener families, both CCCC stiffener orientations, interactive front and cross-section side views with yellow centroid references, implemented-check utilization, detailed intermediate values, assumptions, and explicit unimplemented-check statuses.
+The browser interface updates automatically as inputs change. Choose CCCC or SSSS under **Boundary condition**. Both scenarios include all five initial stiffener families, interactive front and cross-section side views with yellow centroid references, implemented-check utilization, detailed intermediate values, assumptions, and explicit unimplemented-check statuses.
+
+## SSSS elastic model
+
+`ssss_elastic_v1` uses the Lévy thin-plate solution for uniform pressure on each simply supported panel. It evaluates center deflection and the larger absolute center bending moment in the two plate directions, including the input Poisson's ratio. Each stiffener is a simply supported composite beam under uniformly distributed load. [NASA plate formula reference](https://ntrs.nasa.gov/api/citations/19710015680/downloads/19710015680.pdf#page=154) · [Simply supported beam formulas](https://pont.ist/simply-supported-beam-uniformly-distributed-load/)
+
+The load-sharing approximation treats the identical plate bays and stiffeners as parallel springs with a common center displacement. Total plate stiffness is `D A / (βw b_panel⁴)`, where `A` is full plate area. Each composite stiffener contributes `384 EI / (5 L³)`. The plate force becomes uniform bay pressure and the stiffener force is divided equally among stiffeners. With zero stiffeners, the full pressure acts on the whole plate.
+
+Automated checks compare square and rectangular plate coefficients with tabulated values, verify beam response and force balance in both orientations, and exercise the Streamlit scenario selector. Comparison against the two SSSS source workbooks is pending their availability. The model uses linear elastic response and idealized supports. Its plate stress check covers center normal bending. Corner twisting, combined stress, stability, and connection design are outside its scope. [Coefficient benchmarks](https://calchandbook.com/guides/plates)
 
 ## Project plan
 

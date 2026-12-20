@@ -1,10 +1,11 @@
-"""CCCC stiffened-plate calculation engine."""
+"""Stiffened-plate calculation engine."""
 
 from __future__ import annotations
 
 from math import isfinite
+from typing import TypeVar
 
-from .coefficients import cccc_coefficients
+from .coefficients import cccc_coefficients, ssss_coefficients
 from .models import (
     AnalysisChecks,
     BoundaryCondition,
@@ -17,6 +18,8 @@ from .models import (
     LoadSharingResult,
     PanelGeometry,
     ResponseResult,
+    SsssAnalysisInput,
+    SsssAnalysisResult,
     StiffenerOrientation,
 )
 from .sections import CompositeSection
@@ -49,9 +52,13 @@ def validate_cccc_input(data: CcccAnalysisInput) -> None:
     """Validate inputs before any engineering calculations are performed."""
 
     if data.boundary_condition is not BoundaryCondition.CCCC:
-        raise InputValidationError("only the CCCC boundary condition is implemented")
+        raise InputValidationError("the CCCC analysis requires CCCC boundaries")
     if data.calculation_model is not CalculationModel.TOTAL_FORCE_V2:
         raise InputValidationError("only total_force_v2 is implemented")
+    _validate_inputs(data)
+
+
+def _validate_inputs(data: CcccAnalysisInput) -> None:
     if not isinstance(data.stiffener_orientation, StiffenerOrientation):
         raise InputValidationError("stiffener orientation is not supported")
 
@@ -143,7 +150,24 @@ def analyze_cccc(data: CcccAnalysisInput) -> CcccAnalysisResult:
     """
 
     validate_cccc_input(data)
+    return _analyze(data, CcccAnalysisResult)
 
+
+def analyze_ssss(data: SsssAnalysisInput) -> SsssAnalysisResult:
+    """Analyze simply supported panels and stiffeners under uniform loading."""
+    if data.boundary_condition is not BoundaryCondition.SSSS:
+        raise InputValidationError("the SSSS analysis requires SSSS boundaries")
+    if data.calculation_model is not CalculationModel.SSSS_ELASTIC_V1:
+        raise InputValidationError("the SSSS analysis requires ssss_elastic_v1")
+    _validate_inputs(data)
+    return _analyze(data, SsssAnalysisResult)
+
+
+_Result = TypeVar("_Result", bound=CcccAnalysisResult)
+
+
+def _analyze(data: CcccAnalysisInput, result_type: type[_Result]) -> _Result:
+    simply_supported = data.boundary_condition is BoundaryCondition.SSSS
     elastic_modulus_psi = data.elastic_modulus_ksi * 1000.0
     plate_area_in2 = data.long_span_in * data.short_span_in
     pressure_psi = data.uniform_force_lbf / plate_area_in2
@@ -152,14 +176,20 @@ def analyze_cccc(data: CcccAnalysisInput) -> CcccAnalysisResult:
         * data.plate_thickness_in**3
         / (12.0 * (1.0 - data.poisson_ratio**2))
     )
-    overall = cccc_coefficients(data.long_span_in / data.short_span_in)
     panel = _panel_geometry(data)
-    panel_coefficients = cccc_coefficients(panel.aspect_ratio)
+    overall_ratio = data.long_span_in / data.short_span_in
+    if simply_supported:
+        overall = ssss_coefficients(overall_ratio, data.poisson_ratio)
+        panel_coefficients = ssss_coefficients(panel.aspect_ratio, data.poisson_ratio)
+    else:
+        overall = cccc_coefficients(overall_ratio)
+        panel_coefficients = cccc_coefficients(panel.aspect_ratio)
 
     composite_result: CompositeSectionResult | None = None
     composite_inertia = 0.0
     composite_ei = 0.0
     bottom_fibre_distance = 0.0
+    stress_fibre_distance = 0.0
     warnings: list[str] = []
 
     if data.stiffener_count > 0:
@@ -186,6 +216,9 @@ def analyze_cccc(data: CcccAnalysisInput) -> CcccAnalysisResult:
         composite_inertia = props.ix
         composite_ei = elastic_modulus_psi * composite_inertia
         bottom_fibre_distance = props.c_bottom
+        stress_fibre_distance = (
+            max(props.c_top, props.c_bottom) if simply_supported else props.c_bottom
+        )
         composite_result = CompositeSectionResult(
             shape=bare.shape,
             attachment=bare.attachment,
@@ -208,24 +241,31 @@ def analyze_cccc(data: CcccAnalysisInput) -> CcccAnalysisResult:
         )
         if abs(props.ixy) > max(1e-12, 1e-10 * composite_inertia):
             warnings.append(
-                "The composite section has nonzero product inertia; the parity model "
+                "The composite section has nonzero product inertia; the analysis "
                 "uses Ix only and does not evaluate unsymmetrical-bending coupling."
             )
 
+    beam_stiffness_factor = 384.0 / 5.0 if simply_supported else 192.0
     stiffener_spring = (
         data.stiffener_count
-        * 192.0
+        * beam_stiffness_factor
         * composite_ei
         / panel.stiffener_span_in**3
         if data.stiffener_count > 0
         else 0.0
     )
-    plate_spring = (
-        384.0
-        * plate_rigidity
-        * panel.stiffener_span_in
-        / (5.0 * panel.spacing_in**4)
-    )
+    if simply_supported:
+        plate_spring = (
+            plate_rigidity * plate_area_in2
+            / (panel_coefficients.beta_w * panel.short_side_in**4)
+        )
+    else:
+        plate_spring = (
+            384.0
+            * plate_rigidity
+            * panel.stiffener_span_in
+            / (5.0 * panel.spacing_in**4)
+        )
     if data.stiffener_count > 0:
         stiffener_fraction = stiffener_spring / (stiffener_spring + plate_spring)
     else:
@@ -233,6 +273,12 @@ def analyze_cccc(data: CcccAnalysisInput) -> CcccAnalysisResult:
     plate_fraction = 1.0 - stiffener_fraction
     effective_plate_pressure = plate_fraction * pressure_psi
     tributary_load = pressure_psi * panel.spacing_in * panel.stiffener_span_in
+    if simply_supported:
+        tributary_load = (
+            data.uniform_force_lbf * stiffener_fraction / data.stiffener_count
+            if data.stiffener_count > 0
+            else 0.0
+        )
 
     plate_deflection = (
         panel_coefficients.beta_w
@@ -249,12 +295,13 @@ def analyze_cccc(data: CcccAnalysisInput) -> CcccAnalysisResult:
 
     if data.stiffener_count > 0:
         stiffener_deflection = (
-            tributary_load * panel.stiffener_span_in**3 / (192.0 * composite_ei)
+            tributary_load * panel.stiffener_span_in**3
+            / (beam_stiffness_factor * composite_ei)
         )
         stiffener_moment = tributary_load * panel.stiffener_span_in / 8.0
         stiffener_stress = (
             stiffener_moment
-            * bottom_fibre_distance
+            * stress_fibre_distance
             / composite_inertia
             / 1000.0
         )
@@ -331,7 +378,7 @@ def analyze_cccc(data: CcccAnalysisInput) -> CcccAnalysisResult:
             "Combined plate and stiffener stress",
             applicable=stiffener_exists,
             note=(
-                "The parity model checks local plate and composite stiffener "
+                "The analysis checks local plate and composite stiffener "
                 "stresses separately."
                 if stiffener_exists
                 else "No composite stiffener stress exists to combine."
@@ -339,7 +386,28 @@ def analyze_cccc(data: CcccAnalysisInput) -> CcccAnalysisResult:
         ),
     )
 
-    return CcccAnalysisResult(
+    boundary_assumptions = (
+        (
+            "All four outer plate edges and all calculated subpanel edges are "
+            "idealized as simply supported. Each stiffener has simply supported ends.",
+            "The plate and stiffeners share the total force in proportion to their "
+            "aggregate spring stiffnesses based on the panel center and beam midspan "
+            "deflections under uniform loads.",
+            "The allocated force per stiffener is distributed uniformly along its span. "
+            "Stiffener stress uses the governing composite extreme fibre.",
+            "Plate stress uses the larger absolute normal bending moment at the "
+            "panel center from the Lévy thin-plate solution.",
+        )
+        if simply_supported
+        else (
+            "All four plate edges and all calculated subpanel edges are clamped.",
+            "The plate pressure is reduced by spring load sharing; the stiffener "
+            "response uses the full tributary pressure.",
+            "The tributary pressure resultant is treated as a fixed-fixed "
+            "center point load using the spreadsheet constants 192 and 8.",
+        )
+    )
+    return result_type(
         inputs=data,
         elastic_modulus_psi=elastic_modulus_psi,
         plate_area_in2=plate_area_in2,
@@ -360,14 +428,11 @@ def analyze_cccc(data: CcccAnalysisInput) -> CcccAnalysisResult:
         response=response,
         checks=checks,
         assumptions=(
-            "All four plate edges and all calculated subpanel edges are clamped.",
+            boundary_assumptions[0],
             "The entered total force is distributed uniformly over the full plate "
             "area; pressure equals force divided by area.",
             "The effective plate width equals the full stiffener spacing.",
-            "The plate pressure is reduced by spring load sharing; the stiffener "
-            "response uses the full tributary pressure.",
-            "The tributary pressure resultant is treated as a fixed-fixed "
-            "center point load using the spreadsheet constants 192 and 8.",
+            *boundary_assumptions[1:],
             "Governing deflection is the larger, not the sum, of plate-panel and "
             "stiffener deflections; material and response behavior are elastic.",
         ),
