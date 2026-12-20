@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from dataclasses import fields
 
-from .models import BoundaryCondition, CcccAnalysisResult, CheckResult, CheckStatus
+from .models import (
+    BoundaryCondition,
+    CalculationModel,
+    CcccAnalysisResult,
+    CheckResult,
+    CheckStatus,
+)
 
 
 STATUS_LABELS: dict[CheckStatus, str] = {
@@ -85,6 +91,12 @@ def intermediate_groups(
     response = result.response
     boundary = result.inputs.boundary_condition
     simply_supported = boundary is BoundaryCondition.SSSS
+    workbook_model = result.inputs.calculation_model is CalculationModel.TOTAL_FORCE_V2
+    plate_moment_label = {
+        CalculationModel.TOTAL_FORCE_V2: "Plate moment",
+        CalculationModel.CCCC_ELASTIC_V1: "Governing plate edge moment magnitude",
+        CalculationModel.SSSS_ELASTIC_V1: "Governing center plate moment magnitude",
+    }[result.inputs.calculation_model]
 
     groups: dict[str, list[dict[str, str]]] = {
         "Conversions and plate properties": [
@@ -131,7 +143,7 @@ def intermediate_groups(
                 "psi",
             ),
             _row(
-                "Allocated load per stiffener" if simply_supported
+                "Allocated load per stiffener" if not workbook_model
                 else "Tributary stiffener load",
                 load.tributary_stiffener_load_lbf,
                 "lbf",
@@ -143,13 +155,17 @@ def intermediate_groups(
             _row("Governing deflection", response.maximum_deflection_in, "in"),
             _row("Allowable deflection", response.allowable_deflection_in, "in"),
             _row(
-                "Governing center plate moment magnitude" if simply_supported
-                else "Plate moment",
+                plate_moment_label,
                 response.plate_moment_lbf_in_per_in,
                 "lbf·in/in",
             ),
             _row("Plate elastic bending stress", response.plate_stress_ksi, "ksi"),
-            _row("Stiffener moment", response.stiffener_moment_lbf_in, "lbf·in"),
+            _row(
+                "Stiffener support moment magnitude"
+                if not workbook_model and not simply_supported else "Stiffener moment",
+                response.stiffener_moment_lbf_in,
+                "lbf·in",
+            ),
             _row(
                 "Stiffener elastic bending stress",
                 response.stiffener_stress_ksi,
