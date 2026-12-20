@@ -16,6 +16,7 @@ import streamlit as st
 
 from stiffened_plate import (
     BoundaryCondition,
+    CalculationModel,
     CcccAnalysisInput,
     InputValidationError,
     SsssAnalysisInput,
@@ -373,6 +374,10 @@ def _collect_inputs() -> CcccAnalysisInput:
         deflection_limit_denominator=deflection_denominator,
         stiffener_orientation=orientation,
         stiffener=stiffener,
+        calculation_model=(
+            CalculationModel.SSSS_ELASTIC_V1 if input_type is SsssAnalysisInput
+            else CalculationModel.CCCC_ELASTIC_V1
+        ),
     )
 
 
@@ -499,8 +504,9 @@ def _render_assumptions(result) -> None:
         )
     else:
         st.markdown(
-            "The current calculation reproduces the source spreadsheets under the "
-            "versioned `total_force_v2` model."
+            "The `cccc_elastic_v1` model uses classical clamped plate coefficients "
+            "and uniformly loaded fixed-end beams. It shares the load allocation "
+            "method used for SSSS."
         )
     st.markdown("Engineering review is required before use for final structural design.")
 

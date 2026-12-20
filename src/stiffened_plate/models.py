@@ -29,6 +29,7 @@ class CalculationModel(str, Enum):
 
     SPREADSHEET_PARITY_V1 = "spreadsheet_parity_v1"
     TOTAL_FORCE_V2 = "total_force_v2"
+    CCCC_ELASTIC_V1 = "cccc_elastic_v1"
     SSSS_ELASTIC_V1 = "ssss_elastic_v1"
 
 

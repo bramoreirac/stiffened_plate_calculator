@@ -408,7 +408,7 @@ Deliverables:
 
 ### Phase 7 — Expand to other scenarios
 
-- Implemented `SSSS` for both stiffener orientations as the independently benchmarked `ssss_elastic_v1` model, with a scenario selector and automated tests. Mapping and comparison against the two source workbooks remain pending their availability. See the [SSSS elastic model](README.md#ssss-elastic-model).
+- Implemented `SSSS` for both stiffener orientations as the independently benchmarked `ssss_elastic_v1` model. The scenario selector uses `cccc_elastic_v1` for like-for-like CCCC comparisons. Mapping and comparison against the two SSSS source workbooks remain pending their availability. See [Comparing CCCC and SSSS](README.md#comparing-cccc-and-ssss).
 - Map and implement `CSCS` calculations.
 - Decide whether the grillage workbook belongs in the same calculation engine or a separate analysis mode.
 - Add scenario-specific tests and interface options.

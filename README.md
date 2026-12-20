@@ -64,11 +64,19 @@ python -m streamlit run app.py
 
 The browser interface updates automatically as inputs change. Choose CCCC or SSSS under **Boundary condition**. Both scenarios include all five initial stiffener families, interactive front and cross-section side views with yellow centroid references, implemented-check utilization, detailed intermediate values, assumptions, and explicit unimplemented-check statuses.
 
-## SSSS elastic model
+## Comparing CCCC and SSSS
+
+The Streamlit boundary selector uses `cccc_elastic_v1` and `ssss_elastic_v1`. Both use the same force-balanced spring model, with plate and beam stiffnesses determined by their support conditions. For the same geometry and positive uniform load, the clamped plate bays and fixed-end stiffeners give the CCCC model less deflection.
+
+`cccc_elastic_v1` uses classical clamped plate coefficients normalized by `q b_panel⁴ / D` for deflection and `q b_panel²` for moment. The tabulated edge-moment coefficients use a Poisson ratio of 0.3; the input ratio still determines `D`. Above aspect ratio 2 the coefficients approach the fixed-strip limits by interpolation in reciprocal aspect ratio. The fixed-end stiffener under total allocated load `F_s` has center deflection `F_s L³ / (384 EI)` and peak moment magnitude `F_s L / 12` at the supports. [Clamped plate coefficients](https://files.engineering.com/files/e40f123f-053e-4747-8ce2-c7f6b302bfa1/Tab_35_from_Timoshenko_Plates.pdf) · [Fixed-end beam equations](https://optimalbeam.com/engineering-guides/fixed-beam)
+
+The historical CCCC workbook model `total_force_v2` remains available through the Python API for reproducibility. Its plate coefficients and load-sharing equations differ from the comparable elastic models. To use the new CCCC calculation in the API, pass `calculation_model=CalculationModel.CCCC_ELASTIC_V1` to `CcccAnalysisInput`.
+
+### SSSS elastic model
 
 `ssss_elastic_v1` uses the Lévy thin-plate solution for uniform pressure on each simply supported panel. It evaluates center deflection and the larger absolute center bending moment in the two plate directions, including the input Poisson's ratio. Each stiffener is a simply supported composite beam under uniformly distributed load. [NASA plate formula reference](https://ntrs.nasa.gov/api/citations/19710015680/downloads/19710015680.pdf#page=154) · [Simply supported beam formulas](https://pont.ist/simply-supported-beam-uniformly-distributed-load/)
 
-The load-sharing approximation treats the identical plate bays and stiffeners as parallel springs with a common center displacement. Total plate stiffness is `D A / (βw b_panel⁴)`, where `A` is full plate area. Each composite stiffener contributes `384 EI / (5 L³)`. The plate force becomes uniform bay pressure and the stiffener force is divided equally among stiffeners. With zero stiffeners, the full pressure acts on the whole plate.
+The load-sharing approximation in both elastic models treats the identical plate bays and stiffeners as parallel springs with a common center displacement. Total plate stiffness is `D A / (βw b_panel⁴)`, where `A` is full plate area. Each simply supported composite stiffener contributes `384 EI / (5 L³)`, and each fixed-end composite stiffener contributes `384 EI / L³`. The plate force becomes uniform bay pressure and the stiffener force is divided equally among stiffeners. With zero stiffeners, the full pressure acts on the whole plate. Internal bay edges are idealized with the selected support condition. A coupled plate-and-stiffener analysis is needed to resolve their actual restraint and deflected shape.
 
 Automated checks compare square and rectangular plate coefficients with tabulated values, verify beam response and force balance in both orientations, and exercise the Streamlit scenario selector. Comparison against the two SSSS source workbooks is pending their availability. The model uses linear elastic response and idealized supports. Its plate stress check covers center normal bending. Corner twisting, combined stress, stability, and connection design are outside its scope. [Coefficient benchmarks](https://calchandbook.com/guides/plates)
 
